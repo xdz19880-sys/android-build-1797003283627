@@ -1,0 +1,63 @@
+name: TITAN Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Fetch pinned llama.cpp and submodules
+        shell: bash
+        run: |
+          chmod +x scripts/setup-llama.sh
+          ./scripts/setup-llama.sh
+          test -f third_party/llama.cpp/CMakeLists.txt
+          test -f third_party/llama.cpp/ggml/CMakeLists.txt
+
+      - name: Verify CMake source path
+        shell: bash
+        run: |
+          test -f app/src/main/cpp/../../../../third_party/llama.cpp/CMakeLists.txt
+          echo "CMake source path verified"
+
+      - name: Build Debug and Release
+        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Upload APK artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: titan-android-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn

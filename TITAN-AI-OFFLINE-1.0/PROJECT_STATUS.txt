@@ -1,0 +1,63 @@
+TITAN AI OFFLINE 2.0 source update
+Implemented in source: Arabic UI, GGUF multi-model import/list/select/delete, JNI bridge against llama.cpp C API, bounded context/generation settings, CPU-only ARM64 configuration, background inference executor, pinned llama.cpp setup scripts.
+Not verified: Android Gradle/CMake compilation, APK packaging, device runtime, actual generation on Realme C65.
+Not yet implemented: PDF extraction, OCR/vision, speech, long-term semantic memory, model split-file import.
+Pinned llama.cpp commit: 60caf03 (b13104 nightly).
+
+TITAN 2.1 performance patch:
+- Removed conflicting -fno-exceptions compiler flag.
+- Reduced context/batch defaults and wired context/thread parameters into JNI.
+- Reduced default output cap to 128 tokens.
+- Not compiled or device-tested; verify against pinned llama.cpp commit before release.
+
+
+TITAN 2.2 BUILD REPAIR PATCH 1 (2026-12-11): CMake now falls back to FetchContent for pinned llama.cpp commit 60caf03 when third_party/llama.cpp is absent. Actual CI compilation and device runtime remain unverified.
+
+
+TITAN 2.3 PERFORMANCE & UX PATCH (2026-12-11):
+- Added Fast / Balanced / Higher-quality inference profiles; Fast reduces context and output tokens to lower latency and memory pressure.
+- Settings persist locally and reinitialize the engine when needed.
+- CPU thread count now follows available logical cores, bounded to 2..4 (native runtime also clamps 2..4).
+- Added device memory/CPU diagnostics, new-chat action, concise-prompt helper, and long-press assistant-message copy.
+- Version bumped to 2.3.0 (versionCode 5).
+- These changes are source-level only; Android CMake/Gradle build and on-device latency are not yet verified. Native generation remains capped at 128 tokens by design.
+
+
+TITAN AI OFFLINE 3.0 (2026-12-11)
+- Version bumped to 3.0.0 / versionCode 6.
+- Added bounded recent-turn prompt context (up to 8 role-labelled turns) so follow-up questions can refer to recent conversation.
+- Added local TXT/Markdown attachment reading, capped at 64 KiB per file; contents are included in the next prompt only.
+- Added elapsed-time feedback after each inference. This is wall-clock latency, not a token/s benchmark.
+- Context prompt is bounded based on configured context size to reduce accidental context overflow.
+- Existing GGUF model management, local llama.cpp JNI inference, and Fast/Balanced/Quality profiles retained.
+- Not verified: Gradle/CMake build, APK installation, device inference, true streaming token output, PDF/OCR, speech, semantic long-term memory.
+
+
+TITAN AI OFFLINE 3.1 (2026-12-11)
+- Version bumped to 3.1.0 / versionCode 7.
+- Added persistent Coding Mode toggle in the chat controls.
+- Added separate Arabic/English coding system instructions; HTML/CSS/JavaScript requests are directed to produce runnable code rather than a generic refusal.
+- JNI now accepts a dynamic system prompt and passes it into the GGUF chat template (with a matching fallback prompt).
+- Coding Mode uses a lower sampling temperature and raises the native generation ceiling to 384 tokens; code-mode prompt history is shortened to reduce context overflow.
+- General mode also uses clearer direct-help instructions.
+- Source-level update only: Gradle/CMake build, APK installation, and device inference have not been verified. A 1.5B model may still produce incomplete or incorrect code; use a stronger code-instruct GGUF for better results if device memory permits.
+
+
+TITAN AI OFFLINE 3.2 DIAGNOSTIC & INFERENCE FIX (2026-12-11):
+- Fixed prompt ingestion: prompts are now decoded in chunks no larger than llama.cpp n_batch (128), instead of submitting the whole prompt in one oversized batch. This addresses the likely cause of the reported immediate generic "فشل تحليل السؤال" failure.
+- Generation budget now adapts to remaining context tokens instead of rejecting prompts whenever requested output + prompt exceed the context window.
+- Added native error-code logging for prompt and generation decode failures; Java inference exceptions are logged under TITAN_INFERENCE.
+- Added the phone's current local date/time to the system prompt so simple current-time questions have a grounded runtime value.
+- Reduced recent history to the latest three turns and changed truncation to preserve the current user request.
+- Version bumped to 3.2.0 / versionCode 8.
+- Still requires Gradle/CMake build and on-device validation. The native fix targets a source-level batch-size mismatch; actual runtime compatibility must be confirmed by CI and device tests.
+
+
+TITAN AI OFFLINE 3.3 – ChatGPT API + UI refresh (2026-12-11)
+- Added optional cloud mode using OpenAI Responses API over HTTPS; local llama.cpp mode remains available and is the default.
+- Added API settings for a user-provided project API key and model name; the key is encrypted at rest with Android Keystore AES-GCM.
+- Added explicit ChatGPT API / Local mode switch, API connectivity test, readable API error messages, and a refreshed dark-violet chat layout.
+- API calls run on the existing background executor; API key is not written to logs or source code. INTERNET permission added.
+- API usage is billed separately from ChatGPT subscriptions. A direct mobile client cannot fully protect a long-lived API key from a determined device owner or a compromised device; a private backend proxy is the recommended production architecture. Do not publish the key or commit it to GitHub.
+- Uses POST https://api.openai.com/v1/responses with model default gpt-6.2-astra; model availability depends on the user's API project.
+- Not verified: Android Gradle/CMake build, API request against a real account, device UI rendering, or local/cloud switching on hardware.
